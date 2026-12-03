@@ -1,185 +1,123 @@
 
+
 import streamlit as st
 import pandas as pd
+from datetime import date
 
 st.set_page_config(
-    page_title="Investment Robo Advisor",
-    page_icon="📊",
+    page_title="Personal Expense Tracker",
+    page_icon="💰",
     layout="wide"
 )
 
-st.title("📊 Investment Robo-Advisor")
-st.write("An educational investment risk assessment application.")
+st.title("💰 Personal Expense Tracker")
+st.caption("Manage your income and expenses easily.")
 
-st.warning(
-    "This application is for educational purposes only. "
-    "It does not provide financial advice or execute trades."
-)
-
-st.header("1. Investment Information")
-
-col1, col2 = st.columns(2)
-
-with col1:
-    goal = st.selectbox(
-        "Investment Goal",
-        [
-            "Long-term Wealth Building",
-            "Retirement",
-            "Major Purchase",
-            "Capital Preservation"
-        ]
+if "transactions" not in st.session_state:
+    st.session_state.transactions = pd.DataFrame(
+        columns=["Date", "Type", "Category", "Description", "Amount"]
     )
 
-    horizon = st.selectbox(
-        "Investment Time Period",
-        [
-            "Less than 2 years",
-            "2–5 years",
-            "6–10 years",
-            "More than 10 years"
-        ]
-    )
+categories = [
+    "Food", "Transport", "Shopping", "Bills",
+    "Education", "Health", "Entertainment",
+    "Salary", "Business", "Other"
+]
 
-with col2:
-    amount = st.number_input(
-        "Investment Amount (PKR)",
-        min_value=0,
-        value=100000,
-        step=10000
-    )
+st.sidebar.header("Add Transaction")
 
-    experience = st.selectbox(
-        "Investment Experience",
-        ["Beginner", "Some Experience", "Experienced"]
-    )
+with st.sidebar.form("expense_form"):
+    transaction_date = st.date_input("Date", date.today())
+    transaction_type = st.selectbox("Type", ["Expense", "Income"])
+    category = st.selectbox("Category", categories)
+    description = st.text_input("Description")
+    amount = st.number_input("Amount (PKR)", min_value=0.0)
 
-st.header("2. Risk Assessment")
+    submit = st.form_submit_button("Add Transaction")
 
-q1 = st.radio(
-    "What would you do if your investment lost 15%?",
-    [
-        "Sell everything",
-        "Sell some investments",
-        "Wait and review",
-        "Stay invested or invest more"
-    ]
-)
+    if submit:
+        if amount > 0:
+            new_data = pd.DataFrame([{
+                "Date": pd.to_datetime(transaction_date),
+                "Type": transaction_type,
+                "Category": category,
+                "Description": description or category,
+                "Amount": amount
+            }])
 
-q2 = st.radio(
-    "How much investment risk can you accept?",
-    [
-        "Very low risk",
-        "Low risk",
-        "Moderate risk",
-        "High risk"
-    ]
-)
+            st.session_state.transactions = pd.concat(
+                [st.session_state.transactions, new_data],
+                ignore_index=True
+            )
+            st.success("Transaction added!")
+        else:
+            st.error("Enter an amount greater than zero.")
 
-q3 = st.radio(
-    "What is more important to you?",
-    [
-        "Protecting my money",
-        "Mostly stable returns",
-        "Balance between risk and growth",
-        "Higher long-term growth"
-    ]
-)
+df = st.session_state.transactions.copy()
 
-score = (
-    [1, 2, 3, 4][
-        [
-            "Sell everything",
-            "Sell some investments",
-            "Wait and review",
-            "Stay invested or invest more"
-        ].index(q1)
-    ]
-    +
-    ["Very low risk", "Low risk", "Moderate risk", "High risk"].index(q2) + 1
-    +
-    [
-        "Protecting my money",
-        "Mostly stable returns",
-        "Balance between risk and growth",
-        "Higher long-term growth"
-    ].index(q3) + 1
-)
+income = df.loc[df["Type"] == "Income", "Amount"].sum()
+expenses = df.loc[df["Type"] == "Expense", "Amount"].sum()
+balance = income - expenses
 
-if horizon == "Less than 2 years":
-    score = min(score, 5)
-elif horizon == "2–5 years":
-    score = min(score, 8)
+st.header("Financial Dashboard")
 
-st.header("3. Generate Investment Profile")
+c1, c2, c3 = st.columns(3)
 
-if st.button("Generate My Investment Profile"):
-
-    if amount <= 0:
-        st.error("Please enter an investment amount greater than zero.")
-        st.stop()
-
-    if horizon == "Less than 2 years":
-        profile = "Short-Term / Capital Preservation"
-        allocation = {
-            "Cash": 60,
-            "Bonds": 35,
-            "Stocks": 5
-        }
-
-    elif score <= 5:
-        profile = "Conservative"
-        allocation = {
-            "Cash": 40,
-            "Bonds": 45,
-            "Stocks": 15
-        }
-
-    elif score <= 8:
-        profile = "Balanced"
-        allocation = {
-            "Cash": 15,
-            "Bonds": 35,
-            "Stocks": 50
-        }
-
-    else:
-        profile = "Growth-Oriented"
-        allocation = {
-            "Cash": 5,
-            "Bonds": 20,
-            "Stocks": 75
-        }
-
-    st.success(f"Your Investment Profile: {profile}")
-
-    st.write(f"**Investment Goal:** {goal}")
-    st.write(f"**Experience:** {experience}")
-    st.write(f"**Investment Amount:** PKR {amount:,.2f}")
-
-    df = pd.DataFrame({
-        "Asset Class": list(allocation.keys()),
-        "Allocation (%)": list(allocation.values())
-    })
-
-    df["Investment Amount (PKR)"] = (
-        df["Allocation (%)"] / 100 * amount
-    )
-
-    st.subheader("Recommended Sample Portfolio")
-    st.dataframe(df, use_container_width=True)
-
-    st.subheader("Portfolio Allocation Chart")
-    st.bar_chart(
-        df.set_index("Asset Class")["Allocation (%)"]
-    )
-
-    st.info(
-        "These are illustrative educational allocations, "
-        "not personalized investment recommendations. "
-        "Investment values can rise or fall."
-    )
+c1.metric("Total Income", f"PKR {income:,.2f}")
+c2.metric("Total Expenses", f"PKR {expenses:,.2f}")
+c3.metric("Remaining Balance", f"PKR {balance:,.2f}")
 
 st.divider()
-st.caption("Investment Robo-Advisor | Streamlit Python Project")
+
+tab1, tab2, tab3 = st.tabs([
+    "Dashboard", "Transactions", "Monthly Report"
+])
+
+with tab1:
+    st.subheader("Expense Analysis")
+
+    expense_df = df[df["Type"] == "Expense"]
+
+    if not expense_df.empty:
+        category_data = expense_df.groupby(
+            "Category"
+        )["Amount"].sum()
+
+        st.bar_chart(category_data)
+    else:
+        st.info("No expenses recorded yet.")
+
+with tab2:
+    st.subheader("Transaction History")
+
+    st.dataframe(df, use_container_width=True)
+
+    if not df.empty:
+        st.download_button(
+            "Download CSV Report",
+            df.to_csv(index=False),
+            "expense_report.csv",
+            "text/csv"
+        )
+
+with tab3:
+    st.subheader("Monthly Report")
+
+    if not df.empty:
+        df["Month"] = df["Date"].dt.to_period("M").astype(str)
+
+        monthly = df.pivot_table(
+            index="Month",
+            columns="Type",
+            values="Amount",
+            aggfunc="sum",
+            fill_value=0
+        )
+
+        st.dataframe(monthly, use_container_width=True)
+        st.bar_chart(monthly)
+    else:
+        st.info("No monthly data available.")
+
+st.caption("Personal Expense Tracker | Python + Streamlit")
 
